@@ -67,12 +67,8 @@ the arbitrary-degree Cayley--Bacharach theorem at an omitted point --- the all-p
 in \texttt{FormalCommons/plane-curves} (\S{}8) --- and that is the claim this paper is built around.
 \end{abstract}
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Introduction
-\end{enumerate}
+\hypertarget{introduction}{%
+\section{Introduction}\label{introduction}}
 
 The Cayley--Bacharach theorem is one of the oldest statements in algebraic geometry that is still an
 active topic: \texttt{mn\ −\ 1} points of a complete intersection of two plane curves of degrees \texttt{m} and \texttt{n}
@@ -482,29 +478,29 @@ relies on; and sweeps every constant defined in a \texttt{PaperM} module. It pas
 \texttt{Classical.\allowbreak choice} and \texttt{Quot.\allowbreak sound}, and 852 constants swept with none nonstandard. The tamper suite
 rejects 6/6 planted defects (3/3 of the deep variants). Beyond that:
 
-{\scriptsize\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-layer
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-result
-\end{minipage} \\
-\midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
-conclusion mutations & 438 mutants generated on the 307 source theorems; 434 rejected; the 4 survivors individually re-checked, 0 genuine \\
-contradiction probe & no contradiction derived; 215 probed \\
-hypothesis ablation & 412 \texttt{NEEDED}, 1 documented \texttt{UNUSED}, 0 bad controls \\
-satisfiability & the 29 headline declarations of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/AxiomsAll.lean}{\texttt{checks/\allowbreak AxiomsAll.\allowbreak lean}} instantiated with concrete objects; 29/29 compile with every hypothesis discharged \\
-counterexample (\S{}2) & proved in \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Counterexample.lean}{\texttt{checks/\allowbreak Counterexample.\allowbreak lean}}; standard axioms only \\
-restatement audit & every numbered statement restated and compared with the Lean statement: 60 rows, findings applied \\
-blind re-formalisation & a writer without the library rebuilt 26 statements from a name-stripped list; 22 pairs resolved \\
-prior art & 106 recorded evidence entries across Lean, GitHub, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq and Metamath \\
-fresh-clone receipts & two build machines at the pinned commit; the second marked PARTIAL for its automated manifest comparison \\
-\end{longtable}}
+The layers, and what each returned:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{conclusion mutations} --- 438 mutants generated on the 307 source theorems; 434 rejected; the 4 survivors individually re-checked, 0 genuine
+\item
+  \textbf{contradiction probe} --- no contradiction derived; 215 probed
+\item
+  \textbf{hypothesis ablation} --- 412 \texttt{NEEDED}, 1 documented \texttt{UNUSED}, 0 bad controls
+\item
+  \textbf{satisfiability} --- the 29 headline declarations of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/AxiomsAll.lean}{\texttt{checks/\allowbreak AxiomsAll.\allowbreak lean}} instantiated with concrete objects; 29/29 compile with every hypothesis discharged
+\item
+  \textbf{counterexample (\S{}2)} --- proved in \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Counterexample.lean}{\texttt{checks/\allowbreak Counterexample.\allowbreak lean}}; standard axioms only
+\item
+  \textbf{restatement audit} --- every numbered statement restated and compared with the Lean statement: 60 rows, findings applied
+\item
+  \textbf{blind re-formalisation} --- a writer without the library rebuilt 26 statements from a name-stripped list; 22 pairs resolved
+\item
+  \textbf{prior art} --- 106 recorded evidence entries across Lean, GitHub, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq and Metamath
+\item
+  \textbf{fresh-clone receipts} --- two build machines at the pinned commit; the second marked PARTIAL for its automated manifest comparison
+\end{itemize}
 
 The battery shows that the proofs are accepted and use only the standard axioms, and that the tested
 mutations and ablations failed as recorded. It does not show that every hypothesis is necessary, or that

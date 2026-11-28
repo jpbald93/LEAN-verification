@@ -417,17 +417,18 @@ relies on; and sweeps every constant defined in a `PaperM` module. It passes wit
 `Classical.choice` and `Quot.sound`, and 852 constants swept with none nonstandard. The tamper suite
 rejects 6/6 planted defects (3/3 of the deep variants). Beyond that:
 
-| layer | result |
-|---|---|
-| conclusion mutations | 438 mutants generated on the 307 source theorems; 434 rejected; the 4 survivors individually re-checked, 0 genuine |
-| contradiction probe | no contradiction derived; 215 probed |
-| hypothesis ablation | 412 `NEEDED`, 1 documented `UNUSED`, 0 bad controls |
-| satisfiability | the 29 headline declarations of `checks/AxiomsAll.lean` instantiated with concrete objects; 29/29 compile with every hypothesis discharged |
-| counterexample (§2) | proved in `checks/Counterexample.lean`; standard axioms only |
-| restatement audit | every numbered statement restated and compared with the Lean statement: 60 rows, findings applied |
-| blind re-formalisation | a writer without the library rebuilt 26 statements from a name-stripped list; 22 pairs resolved |
-| prior art | 106 recorded evidence entries across Lean, GitHub, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq and Metamath |
-| fresh-clone receipts | two build machines at the pinned commit; the second marked PARTIAL for its automated manifest comparison |
+The layers, and what each returned:
+
+- **conclusion mutations** — 438 mutants generated on the 307 source theorems; 434 rejected; the 4 survivors individually re-checked, 0 genuine
+- **contradiction probe** — no contradiction derived; 215 probed
+- **hypothesis ablation** — 412 `NEEDED`, 1 documented `UNUSED`, 0 bad controls
+- **satisfiability** — the 29 headline declarations of `checks/AxiomsAll.lean` instantiated with concrete objects; 29/29 compile with every hypothesis discharged
+- **counterexample (§2)** — proved in `checks/Counterexample.lean`; standard axioms only
+- **restatement audit** — every numbered statement restated and compared with the Lean statement: 60 rows, findings applied
+- **blind re-formalisation** — a writer without the library rebuilt 26 statements from a name-stripped list; 22 pairs resolved
+- **prior art** — 106 recorded evidence entries across Lean, GitHub, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq and Metamath
+- **fresh-clone receipts** — two build machines at the pinned commit; the second marked PARTIAL for its automated manifest comparison
+
 
 The battery shows that the proofs are accepted and use only the standard axioms, and that the tested
 mutations and ablations failed as recorded. It does not show that every hypothesis is necessary, or that

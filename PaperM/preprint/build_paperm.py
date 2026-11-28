@@ -86,12 +86,10 @@ def strip_source(text):
     text = re.sub(r'\A# .*?\n', '', text, count=1)
     # drop the provenance line that opens the markdown (it names commits, not mathematics)
     text = re.sub(r'\n\*Final version,[^*]*\*\n', '\n', text, count=1)
-    m = re.search(r'\n## Abstract\n\n(.*?)\n\n##', text, flags=re.S)
+    m = re.search(r'\n## Abstract\n\n(.*?)\n\n(?=## )', text, flags=re.S)
     abstract = m.group(1) if m else None
-    moon = text.find('\n## Abstract\n')
-    if moon >= 0:
-        # remove the abstract section but reopen the rest at "## 1."
-        text = text[:moon] + text[m.end():]
+    if m:
+        text = text[:m.start()] + text[m.end():]
     return text, abstract
 
 

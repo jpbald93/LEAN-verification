@@ -586,13 +586,15 @@ with the textbook. The two-line lemma itself is classical; we claim the implemen
    equivalence without homogeneity are stated in the text as consequences or remarks, not as
    declarations.
 
-## Note on authorship and tool use
+## Acknowledgements and use of AI
 
-The author directed this work and hand-checked its mathematics against the development; an earlier
-check of the text did not catch several sentence-level defects that two referee passes then found and
-that are corrected here. The author's hand check remains the final gate (§7, §9.1). The Lean proof scripts and the prose drafts were produced
-with automated tools under his direction; the mathematics, the choice of theorems, the hypotheses and
-the final text are his.
+A large-language-model AI assistant was used to write the Lean proofs and the Python checking scripts,
+to run the prior-art searches, the numerical checks and the verification battery, and to draft this
+paper; parts of the checking were done by a different model from the one that wrote the proofs. The
+author directed the work, reviewed the paper and checked the numbered statements against the development
+by hand, which remains the final gate (§7, §9.1); an earlier check of the text did not catch several
+sentence-level defects that two referee passes then found and that are corrected here. Every proof is
+checked by the Lean kernel, and the author takes responsibility for all content.
 
 ## References
 

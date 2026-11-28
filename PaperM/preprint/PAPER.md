@@ -590,11 +590,9 @@ with the textbook. The two-line lemma itself is classical; we claim the implemen
 
 A large-language-model AI assistant was used to write the Lean proofs and the Python checking scripts,
 to run the prior-art searches, the numerical checks and the verification battery, and to draft this
-paper; parts of the checking were done by a different model from the one that wrote the proofs. The
-author directed the work, reviewed the paper and checked the numbered statements against the development
-by hand, which remains the final gate (§7, §9.1); an earlier check of the text did not catch several
-sentence-level defects that two referee passes then found and that are corrected here. Every proof is
-checked by the Lean kernel, and the author takes responsibility for all content.
+paper. The author directed the work, reviewed the paper and checked each numbered statement against its
+informal counterpart by hand. Every proof is checked by the Lean kernel, and the author takes
+responsibility for all content.
 
 ## References
 

@@ -1,0 +1,727 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.86]
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{longtable}
+\usepackage{seqsplit}
+\usepackage{fancyvrb}
+\usepackage{fvextra}
+\fvset{breaklines=true,breakanywhere=true,fontsize=\small}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\providecommand{\textquotesingle}{'}
+\providecommand{\textquotedbl}{"}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% A declaration of the development; the anchors resolve against the pinned tree.
+\newcommand{\src}[2]{\href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/#1\#L#2}{\texttt{\seqsplit{#1}}:#2}}
+
+\title{Max Noether's AF+BG theorem and the general\\ Cayley--Bacharach theorem in Lean~4}
+\author{Josh Bald\\ \small Independent researcher, Ontario, Canada\\ \small\texttt{jpbald93@gmail.com}\\
+\small ORCID: \texttt{0009-0002-1317-6489}
+\thanks{\copyright~2026 Josh Bald. Licensed under CC BY 4.0
+(\url{https://creativecommons.org/licenses/by/4.0/}). The accompanying Lean code is licensed under
+the Apache License 2.0.}}
+\date{28 November 2026}
+\emergencystretch=3em
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+We formalise in Lean 4, on top of Mathlib, the part of the classical theory of plane algebraic curves
+that connects Bézout's theorem to the Cayley--Bacharach theorem: the local intersection multiplicity at
+a point of the projective plane, Bézout's theorem with multiplicities, Max Noether's AF+BG theorem, and
+the Cayley--Bacharach theorem for forms of arbitrary degrees \texttt{m}, \texttt{n} meeting in \texttt{mn} distinct points,
+together with its general-position form over any field. The development is one self-contained library
+of twelve modules and about 5,900 lines; it is checked by a gate that prints the axioms of 65 named
+theorems and sweeps all 852 constants, with only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}
+appearing anywhere. Three implementation choices are worth recording. Bézout is obtained from a graded
+count plus a local--global cone decomposition rather than from resultants. AF+BG is proved through a
+nonzerodivisor line and the Nullstellensatz applied to a colon ideal, with the degree bookkeeping done
+by homogeneous projection. And the step usually cited as the hard one in Cayley--Bacharach --- the socle
+of a two-variable complete intersection --- is not needed: a two-line Koszul argument replaces it, so the distinct-point theorem follows from
+AF+BG; the general-position form is proved independently, by a dimension count.
+
+The AF+BG theorem itself had already been formalised, independently and one week earlier, in another
+Lean library (\S{}8), and the cubic case of Cayley--Bacharach had been formalised by us a month before this
+development; we claim no priority for either. What the searches of \S{}8 did not find is a formalisation of
+the arbitrary-degree Cayley--Bacharach theorem at an omitted point --- the all-point residual form exists
+in \texttt{FormalCommons/plane-curves} (\S{}8) --- and that is the claim this paper is built around.
+\end{abstract}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Introduction
+\end{enumerate}
+
+The Cayley--Bacharach theorem is one of the oldest statements in algebraic geometry that is still an
+active topic: \texttt{mn\ −\ 1} points of a complete intersection of two plane curves of degrees \texttt{m} and \texttt{n}
+determine the behaviour of every form of degree at most \texttt{m\ +\ n\ −\ 3} at the last point. Its modern
+treatment (Fulton, \emph{Algebraic Curves}, \S{}5.3, \S{}5.5--5.6) reduces it to Max Noether's AF+BG theorem, and
+Noether's theorem in turn to a statement about the ideal \texttt{(F,\ G)} of the intersection.
+
+This paper reports a formalisation of that chain in Lean 4, on top of Mathlib. The formalisation is not
+a transcription of Fulton's proofs: two of the three main steps are proved by different-looking
+arguments, chosen because they are shorter to formalise and because they make the hypotheses explicit.
+
+\textbf{What is proved.} Let \texttt{K} be a field, \texttt{S\ =\ K{[}X$_0$,\ X$_1$,\ X$_2${]}}, and let \texttt{F}, \texttt{G} be nonzero homogeneous
+forms of degrees \texttt{m}, \texttt{n} with no common factor.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Local multiplicity.} For a point \texttt{P\ =\ {[}v{]}} and a form \texttt{H}, the multiplicity \texttt{mult\_\allowbreak P(H)} is the
+  largest \texttt{r} with \texttt{H\ $\in$\ p\_v\^{}r}, where \texttt{p\_\allowbreak v} is the homogeneous prime ideal of \texttt{P}; the intersection
+  multiplicity \texttt{I(P;\ F,\ G)} is the length of \texttt{S\_\allowbreak p\ /\allowbreak \ (F,\ G)\ S\_\allowbreak p}. We prove that the chart-based
+  definitions used inside the proofs agree with these, independently of the affine chart and of the
+  representative of \texttt{P} (Theorem 3.1), that the two notions of multiplicity are connected by proved
+  bridges (Theorem 3.3), and that \texttt{I(P;\ F,\ G)\ ≠\ ⊤} for nonzero coprime \texttt{F}, \texttt{G}. The implication in
+  the other direction --- a shared local factor forces \texttt{⊤} --- is not packaged as an exported theorem, and
+  the local notion of ``share a component through \texttt{P}'' is not developed (see \S{}9, item 6).
+\item
+  \textbf{Bézout with multiplicities.} \texttt{∑\_\allowbreak P\ I(P;\ F,\ G)\ =\ m\ n} over an algebraically closed field
+  (Theorem 4.3). The route is a graded count, \texttt{dim\_\allowbreak K\ (S/\allowbreak (F,G))\_\allowbreak d\ =\ m\ n} for all \texttt{d\ ≥\ m\ +\ n\ −\ 2}
+  (Theorem 4.1), together with the saturation comparison between that graded piece and the affine
+  slice and the splitting of the slice into one local piece per intersection point; Theorem 4.2
+  states the resulting identity.
+\item
+  \textbf{Max Noether (AF+BG).} If \texttt{H} is homogeneous and satisfies Noether's condition at every common
+  zero of \texttt{F} and \texttt{G} --- that is, at each \texttt{P} there is a form \texttt{C} with \texttt{C(P)\ ≠\ 0} and \texttt{C\ H\ ∈\ (F,\ G)} ---
+  then \texttt{H\ =\ A\ F\ +\ B\ G} with \texttt{A}, \texttt{B} homogeneous of the forced degrees \texttt{l\ −\ m}, \texttt{l\ −\ n} (\texttt{l\ =\ deg\ H}),
+  and \texttt{A\ =\ 0} when \texttt{l\ \textless{}\ m}, \texttt{B\ =\ 0} when \texttt{l\ \textless{}\ n} (Theorem 5.1). The reduced case, where all
+  intersections are transversal, is a corollary (Theorem 5.2).
+\item
+  \textbf{Cayley--Bacharach.} If \texttt{F} and \texttt{G} meet in \texttt{mn} distinct points and \texttt{E} is a form of degree \texttt{s}
+  with \texttt{s\ +\ 3\ ≤\ m\ +\ n} vanishing at all of them except possibly \texttt{P\_\allowbreak j}, then \texttt{E(P\_\allowbreak j)\ =\ 0} (Theorem
+  6.3). No general-position hypothesis is needed. The general-position version for a list of \texttt{mn}
+  common zeros satisfying its hypothesis --- the independence of all but one of them --- is proved
+  separately over any field, with that hypothesis stated explicitly (Theorem 6.1); for nine distinct points of two cubics that hypothesis is automatic, and
+  the cubic \texttt{E} through eight of them lies in the span of the two cubics and vanishes at the ninth
+  (Theorem 6.5).
+\end{enumerate}
+
+\textbf{What is not claimed.} Bézout's theorem itself has been formalised before, including in a benchmark
+setting for the projective plane with multiplicities; we do not claim a first formalisation of Bézout,
+of the notion of intersection multiplicity, or of the projective plane. Max Noether's AF+BG theorem has
+also been formalised before, independently and before this development existed (\S{}8); we claim no
+priority for it either, and the cubic case of Cayley--Bacharach is already formalised (by us, \S{}8). What
+the searches of \S{}8 did not find is a formalisation of the Cayley--Bacharach theorem for arbitrary
+degrees \texttt{m}, \texttt{n} in the reduced form, nor the reduction of it to AF+BG by the Koszul two-line lemma
+without the socle computation, nor the bridge between the two definitions of multiplicity used
+internally (a feature of the formalisation, not a claim of novelty). Those are the claims, scoped to those searches.
+
+\textbf{Verification.} The development is checked by a gate that rebuilds the tree, prints the axioms of 65
+named theorems, and sweeps the axioms of all 852 constants defined in the library (0 nonstandard); by
+six planted defects and three deeper variants, all rejected; by conclusion mutations, a contradiction
+probe on every theorem's hypotheses, a hypothesis ablation, a linter pass and an inventory of the
+locally defined notions with bridge lemmas. Section 7 reports the exact numbers from the pinned tree,
+and --- more importantly --- what the battery does \emph{not} establish.
+
+\hypertarget{setting}{%
+\section{Setting}\label{setting}}
+
+Throughout, \texttt{K} is a field and \texttt{S\ =\ K{[}X$_0$,\ X$_1$,\ X$_2${]}}, graded by total degree. For a form \texttt{H} of degree
+\texttt{d} we write \texttt{H\ ∈\ S\_\allowbreak d}. A point of the projective plane is the class \texttt{{[}v{]}} of a nonzero vector
+\texttt{v\ ∈\ K³}; a form \texttt{H} is homogeneous of degree \texttt{d} in the sense of Mathlib's \texttt{IsHomogeneous}, which
+includes the zero form.
+
+The development proceeds through a \texttt{Defs} module that states the classical theorems and the notions
+they mention, and eleven further modules that prove them or bridge them to the standard notions. The
+statements of \S{}2 are the ones a reader should compare with the textbook; every later theorem is stated
+in terms of them.
+
+\textbf{Definition 2.1} (point ideal). For \texttt{v\ \allowbreak :\ Fin\ 3\ →\ K}, the ideal \texttt{p\_\allowbreak v} in \texttt{S} is the kernel of
+\texttt{H\ ↦\ H(t\ v)\ $\in$\ K{[}t{]}}, the composition of \texttt{H} with the line through \texttt{v}. Equivalently, \texttt{H\ ∈\ p\_\allowbreak v} iff
+every homogeneous component of \texttt{H} vanishes at \texttt{v}; for a form this is just \texttt{H(v)\ =\ 0}. For \texttt{v\ ≠\ 0}
+the ideal is homogeneous (this is stated, not packaged as a separate theorem) and prime (primality is
+proved for every \texttt{v}, including \texttt{v\ =\ 0}); it is the
+classical ideal of the point, generated by the two independent linear forms through \texttt{{[}v{]}}, a fact the
+development records in a docstring rather than as a separate theorem. (The
+kernel of evaluation at the affine point \texttt{v} itself would be a different, non-homogeneous ideal, and
+would not give the classical intersection multiplicity; the definition above is the one the whole
+development uses.)
+
+\textbf{Definition 2.2} (multiplicity). \texttt{mult\_\allowbreak P(H)}, for a form \texttt{H}, is the largest \texttt{r} with \texttt{H\ $\in$\ p\_v\^{}r};
+the supremum convention over \texttt{ℕ} makes it \texttt{0} for \texttt{H\ =\ 0}, which is why every statement about it below
+carries \texttt{H\ ≠\ 0}. \texttt{I(P;\ F,\ G)} is the length of \texttt{S\_\allowbreak p\ /\allowbreak \ (F,\ G)\ S\_\allowbreak p}, an element of \texttt{ℕ∞}; for nonzero
+coprime \texttt{F}, \texttt{G} it is finite (\texttt{intersectionMult\_\allowbreak ne\_\allowbreak top}). The informal reading ``\texttt{⊤} exactly when a
+component is shared through \texttt{P}'' is not an exported theorem in either direction (\S{}9, item 6).
+
+\textbf{Definition 2.3} (Noether's condition). \texttt{H} satisfies Noether's condition at \texttt{P} if there is a form
+\texttt{C} of some degree with \texttt{C(P)\ ≠\ 0} and \texttt{C\ H\ ∈\ (F,\ G)}. We write \texttt{NoetherConditions\ F\ G\ H} when this
+holds at every common zero of \texttt{F} and \texttt{G}.
+
+Two remarks about this definition belong in the paper rather than in a footnote, because both are
+places where a plausible-looking alternative is wrong.
+
+\emph{First}, the condition is not ``\texttt{H} vanishes at every point of \texttt{V(F)\ ∩\ V(G)}''. That condition is too
+weak: \texttt{F\ =\ y\ z\ −\ x²}, \texttt{G\ =\ y(y\ −\ z)} and \texttt{H\ =\ (x\ +\ y)(x\ −\ z)} over a field of characteristic not two
+have three common zeros, \texttt{{[}0:0:1{]}}, \texttt{{[}1:1:1{]}}, \texttt{{[}$-$1:1:1{]}}, with local lengths \texttt{2,\ 1,\ 1} at them, and
+\texttt{H} vanishes at all three yet is not in \texttt{(F,\ G)}. AF+BG with the vanishing condition as hypothesis is
+therefore false. The example is formalised: \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Counterexample.lean}{\texttt{checks/\allowbreak Counterexample.\allowbreak lean}} proves, over any field, that
+the common zeros are exactly the points listed (three distinct ones when the characteristic is not
+two), that \texttt{H} vanishes at each of them, and that \texttt{H\ ∉\ (F,\ G)}; over a field of characteristic not two
+it further proves the local lengths \texttt{2,\ 1,\ 1} from
+\texttt{intMult\_\allowbreak mul\_\allowbreak left} and \texttt{intMult\_\allowbreak linForm}, not by assumption. The non-membership argument in the file is
+an evaluation: the \texttt{K}-algebra map to \texttt{K{[}$\varepsilon${]}/($\varepsilon$$^2$)} with \texttt{X0\ ↦\ ε}, \texttt{X1\ ↦\ 0}, \texttt{X2\ ↦\ 1} kills \texttt{F} and \texttt{G}
+but sends \texttt{H} to \texttt{−ε}. One headline theorem, \texttt{PaperM.\allowbreak CE.\allowbreak vanishesOnIntersection\_\allowbreak but\_\allowbreak not\_\allowbreak mem}, packages
+the whole claim in the library's own vocabulary (\texttt{ExactlyMeetIn}, \texttt{VanishesOnIntersection},
+\texttt{H\ ∉\ Ideal.span\ \{F,\ G\}}), with the standard three axioms only (\S{}7).
+
+\emph{Second}, the condition ``\texttt{I(P;\ F,\ G)\ ≤\ mult\_\allowbreak P(H)} at every \texttt{P}'' is sufficient but not necessary; it is
+strictly stronger than Noether's condition and is not what the theorem needs. The formalisation proves
+the implication in one direction only (\texttt{noetherConditions\_\allowbreak of\_\allowbreak multBound}, any field; its consequence
+\texttt{afbg\_\allowbreak of\_\allowbreak multBound} under algebraic closure) and uses Noether's condition throughout.
+
+\textbf{Definition 2.4} (\texttt{MeetInDistinctPoints}). \texttt{F} and \texttt{G} of degrees \texttt{m}, \texttt{n} meet in the \texttt{mn} distinct
+points \texttt{P\ i} if the \texttt{P\ i} are nonzero, pairwise non-proportional, and both curves vanish at each. The
+predicate does not tie \texttt{m}, \texttt{n} to the degrees of \texttt{F}, \texttt{G}; they size the index set and are tied to the
+degrees by the hypotheses of each theorem that uses it. It deliberately does \emph{not} include
+transversality: for nonzero coprime \texttt{F}, \texttt{G} of degrees
+\texttt{m}, \texttt{n} over an algebraically closed field, Bézout forces \texttt{V(F)\ ∩\ V(G)} to be exactly these points and
+\texttt{I(P\ i;\ F,\ G)\ =\ 1} at each of them (\texttt{meetInDistinct\_\allowbreak spec}, \texttt{anchor\_\allowbreak meetInDistinctPoints}), and the
+formalisation proves that consequence rather than assuming it.
+
+\textbf{Definition 2.5} (the Cayley--Bacharach statement). For \texttt{E} of degree \texttt{s} with \texttt{s\ +\ 3\ ≤\ m\ +\ n}
+vanishing at all \texttt{P\ i} with \texttt{i\ ≠\ j}, concluded \texttt{E(P\ j)\ =\ 0}. The bound is written \texttt{s\ +\ 3\ ≤\ m\ +\ n}
+rather than \texttt{s\ ≤\ m\ +\ n\ −\ 3} because subtraction on \texttt{ℕ} truncates: the two are equivalent in \texttt{ℤ}, and
+in \texttt{ℕ} they are equivalent only under \texttt{3\ ≤\ m\ +\ n}, which is exactly the hypothesis the geometric
+statements carry (\texttt{3\ ≤\ m\ +\ n} in Theorem 6.1, \texttt{s\ +\ 3\ ≤\ m\ +\ n} throughout). Writing the addition form
+keeps the two-line trap --- \texttt{m\ =\ n\ =\ 1}, \texttt{s\ =\ 0} --- out of the statement.
+
+\textbf{Definition 2.6} (separator). A form \texttt{Y} of degree \texttt{d} is a separator of \texttt{P\ j} from the rest if it
+vanishes at every \texttt{P\ i}, \texttt{i\ ≠\ j}, and not at \texttt{P\ j}. Cayley--Bacharach is equivalent to the statement that
+no separator exists in degrees with \texttt{s\ +\ 3\ ≤\ m\ +\ n}; the formalisation proves one direction of that
+equivalence and uses the separator form only for the degree bookkeeping and the converse direction,
+not as an input to the proof of Theorem 6.3 (\S{}6).
+
+\hypertarget{local-multiplicity}{%
+\section{Local multiplicity}\label{local-multiplicity}}
+
+The first module (\href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Mult.lean}{\texttt{Mult.\allowbreak lean}}, 1,081 lines) develops multiplicity in an affine chart: for a point with
+\texttt{v\_\allowbreak i\ ≠\ 0} one dehomogenises at \texttt{X\_\allowbreak i} and works in the local ring of the affine plane at the image
+point, where the multiplicity is the length of the quotient by the dehomogenised pair.
+
+\textbf{Theorem 3.1} (chart independence). For homogeneous \texttt{F}, \texttt{G} and a point \texttt{P}, \texttt{I(P;\ F,\ G)} computed in
+any chart containing \texttt{P}, and from any representative vector of \texttt{P}, is the same.
+
+The proof is a comparison of the two localisations through the map \texttt{x\_\allowbreak j\ ↦\ X\_\allowbreak j\ /\allowbreak \ X\_\allowbreak i}; the key point is
+that the two maximal ideals extend to one another, so lengths agree. Flatness is proved for the map from the chart ring to
+\texttt{S\_\allowbreak p} (\href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/DefsBridge.lean}{\texttt{DefsBridge.\allowbreak lean}}), which is what the bridge of Theorem 3.3 uses; the change of chart itself is an
+isomorphism.
+
+\textbf{Lemma 3.2} (multiplicities: what is proved). The formalisation proves the following, each over any
+field.
+
+\emph{(a) Intersection multiplicity.} \texttt{intMult(P;\ F\ G,\ H)\ =\ intMult(P;\ F,\ H)\ +\ intMult(P;\ G,\ H)} for forms,
+with no hypotheses (\texttt{intMult\_\allowbreak mul\_\allowbreak left}), and therefore the same identity for \texttt{I} by Theorem 3.3; two
+linear forms with independent coefficient vectors through \texttt{P} meet with multiplicity one
+(\texttt{intMult\_\allowbreak linForm}); \texttt{I(P;\ F,\ G)\ ≠\ 0} iff \texttt{P} lies on both curves, and then
+\texttt{1\ ≤\ I(P;\ F,\ G)} (\texttt{intMult\_\allowbreak ne\_\allowbreak zero\_\allowbreak iff}, \texttt{one\_\allowbreak le\_\allowbreak intMult}); and the lower bound
+\texttt{mult\_\allowbreak P(F)\ ·\ mult\_\allowbreak P(G)\ ≤\ I(P;\ F,\ G)} (\texttt{multP\_\allowbreak mul\_\allowbreak multP\_\allowbreak le\_\allowbreak intMult}). The inequality is in this
+direction: the product of the multiplicities is a lower bound for the intersection multiplicity, with
+equality iff the two curves have no common tangent at \texttt{P} (Fulton \S{}3.3); that sharper form is not
+proved here. It is not an upper bound.
+
+\emph{(b) Single-form multiplicity.} For a nonzero form \texttt{H}, \texttt{mult\_\allowbreak P(H)\ =\ 0} iff \texttt{H(P)\ ≠\ 0}, and
+\texttt{0\ \textless{}\ mult\_P(H)} iff \texttt{H(P)\ =\ 0} (\texttt{multAt\_\allowbreak pos\_\allowbreak iff}, \texttt{multAt\_\allowbreak eq\_\allowbreak zero\_\allowbreak iff}); both need \texttt{H\ ≠\ 0}, because
+\texttt{mult\_\allowbreak P(0)\ =\ 0} by the supremum convention while \texttt{0} vanishes at \texttt{P}. For a nonzero form \texttt{L} through
+\texttt{P} --- in particular a line --- one has the estimate \texttt{mult\_\allowbreak P(H)\ ≤\ intMult(P;\ L,\ H)} (\texttt{multAt\_\allowbreak le\_\allowbreak intMult},
+\texttt{multAt\_\allowbreak le\_\allowbreak intMult\_\allowbreak linForm}). Additivity of \texttt{mult\_\allowbreak P} on
+products, and the value \texttt{mult\_\allowbreak P(L)\ =\ 1} for a line through \texttt{P} that is not a component of \texttt{H}, are
+classical and are \emph{not} yet proved here: they are recorded as open in \S{}9 item 5.
+
+\emph{(c) The two objects are the same.} The chart multiplicity \texttt{multP} of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Mult.lean}{\texttt{Mult.\allowbreak lean}} and the ideal-power
+multiplicity \texttt{multAt} of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Defs.lean}{\texttt{Defs.\allowbreak lean}} are equal, over any field and for any form
+(\texttt{multP\_\allowbreak mk\_\allowbreak eq\_\allowbreak multAt}, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/MultBridge.lean}{\texttt{MultBridge.\allowbreak lean}}). This is the bridge that lets (a) and (b) be read as
+statements about one object rather than two.
+
+\textbf{Theorem 3.3} (the bridge, risk R3 of the design). For forms \texttt{F}, \texttt{G} and \texttt{v\ ≠\ 0},
+\texttt{I(P;\ F,\ G)\ =\ intMult\ {[}v{]}\ F\ G} in \texttt{ℕ∞}, over any field, with no coprimality hypothesis; since the two
+sides are equal, \texttt{⊤} on one side is \texttt{⊤} on the other. Companion forms: \texttt{I\ =\ 1} iff \texttt{intMult\ =\ 1} (same
+hypotheses); for \texttt{F}, \texttt{G} nonzero and coprime over an algebraically closed field meeting in \texttt{mn}
+distinct points, \texttt{I(P\_\allowbreak j;\ F,\ G)\ =\ 1} at each; and a Bézout companion summed in \texttt{ℕ} (again under
+coprimality and algebraic closure). The two companions need care about codomains: the \texttt{ℕ} sum (\texttt{sum\_\allowbreak intersectionMult\_\allowbreak eq\_\allowbreak mul}) sums
+\texttt{(I(·)).\allowbreak toNat}, while the \texttt{ℕ∞} form (\texttt{bezout\_\allowbreak plane\_\allowbreak enat}) is stated for \texttt{intMult}; no single exported
+theorem states the \texttt{ℕ∞} sum directly for \texttt{I}. That a shared local factor forces \texttt{⊤} is not a separate
+exported theorem (\S{}9, item 6).
+
+This theorem closes the gap between the statement layer (\texttt{Defs}, where \texttt{I} is a length in the
+homogeneous localisation) and the proof layer (\texttt{Mult}, where it is a chart length). Without it a paper
+could state the theorems in one language and prove them in another; the formalisation refuses to leave
+that gap open, and the design document flagged it in advance as the one place where it was likely.
+
+\hypertarget{buxe9zout-with-multiplicities}{%
+\section{Bézout with multiplicities}\label{buxe9zout-with-multiplicities}}
+
+\textbf{Theorem 4.1} (graded count, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Graded.lean}{\texttt{Graded.\allowbreak lean}}, 327 lines). For nonzero coprime homogeneous \texttt{F}, \texttt{G} of
+degrees \texttt{m}, \texttt{n}, \texttt{dim\_\allowbreak K\ (S/\allowbreak (F,G))\_\allowbreak d\ =\ m\ n} for every \texttt{d\ ≥\ m\ +\ n\ −\ 2}. For \texttt{m,\ n\ ≥\ 1} and
+\texttt{d\ +\ 3\ =\ m\ +\ n} the dimension is \texttt{m\ n\ −\ 1}, so the bound is sharp, and in that form the boundary
+statement carries \texttt{m,\ n\ ≥\ 1} explicitly (\texttt{graded\_\allowbreak finrank\_\allowbreak boundary}); without them the claim is false
+for a constant generator.
+
+The proof is the Hilbert-function computation for a complete intersection --- the exactness of
+\texttt{0\ $\to$\ S\_\{d$-$m$-$n\}\ $\to$\ S\_\{d$-$m\}\ ⊕\ S\_\{d$-$n\}\ $\to$\ S\_d\ $\to$\ (S/(F,G))\_d\ $\to$\ 0} --- together with the exactness at the two
+ends, which is where the hypothesis \texttt{d\ ≥\ m\ +\ n\ −\ 2} enters; in the formalisation this is done as a
+dimension computation with \texttt{(F,G)\ ∩\ S\_\allowbreak d\ =\ (F)\_\allowbreak d\ +\ (G)\_\allowbreak d} and \texttt{(F)\_\allowbreak d\ ∩\ (G)\_\allowbreak d\ =\ (FG)\_\allowbreak d}, not as a named
+Koszul complex. The sharp form is \texttt{graded\_\allowbreak finrank\_\allowbreak large\_\allowbreak sharp} (\texttt{Graded.\allowbreak lean\allowbreak :280}); \texttt{bezout\_\allowbreak number}
+records the same threshold as an existential stabilisation bound, the shape later sections use. The
+Cayley--Bacharach degree \texttt{m\ +\ n\ −\ 3} is exactly the degree at which the count fails by one
+(\texttt{graded\_\allowbreak finrank\_\allowbreak boundary}).
+
+\textbf{Theorem 4.2} (local--global decomposition, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Bridge.lean}{\texttt{Bridge.\allowbreak lean}}, 1,219 lines). Let \texttt{K} be algebraically
+closed, \texttt{F}, \texttt{G} nonzero coprime forms of degrees \texttt{m}, \texttt{n}, and \texttt{d\ ≥\ m\ +\ n\ −\ 2}. Then
+\texttt{dim\_\allowbreak K\ (S/\allowbreak (F,G))\_\allowbreak d\ =\ ∑\_\allowbreak P\ I(P;\ F,\ G)}, the sum over the intersection points. What the module proves is
+the pair of facts behind that identity: the affine slice algebra \texttt{S/\allowbreak (F,\ G,\ L\ −\ 1)} splits as the
+product of the local rings \texttt{O\_\allowbreak P/\allowbreak (f,\ g)} over the intersection points
+(\texttt{PrimeSpectrum.\allowbreak toPiLocalizationEquiv}, \texttt{affQ\_\allowbreak splits}), each local piece has length \texttt{I(P;\ F,\ G)}
+(\texttt{local\_\allowbreak piece\_\allowbreak eq\_\allowbreak intMult}), and the graded piece agrees with the slice in high degree --- the saturation
+comparison \texttt{exists\_\allowbreak saturation} with \texttt{finrank\_\allowbreak affPiece\_\allowbreak eq} and \texttt{finrank\_\allowbreak affQ\_\allowbreak eq}, the step where most of
+the module's work sits. The identity \texttt{cone\_\allowbreak additivity}, which states Theorem 4.2 in the form
+\texttt{dim\ (S/\allowbreak (F,G))\_\allowbreak d\ =\ Σ\_\allowbreak P\ intMult}, is a corollary obtained under this route by combining Bézout with the
+graded count; it is not an ingredient of Bézout. The linear equivalence of graded pieces is not
+asserted, because the formalisation does not construct one.
+
+\textbf{Theorem 4.3} (Bézout). For nonzero coprime homogeneous \texttt{F}, \texttt{G} of degrees \texttt{m}, \texttt{n} over an
+algebraically closed field, \texttt{∑\_\allowbreak P\ I(P;\ F,\ G)\ =\ m\ n}; the intersection is finite. For \texttt{m,\ n\ ≥\ 1},
+nonemptiness follows from that sum being \texttt{mn\ \textgreater{}\ 0}, but it is not packaged as a separate declaration. The \texttt{ℕ} form (\texttt{bezout\_\allowbreak plane}) and the \texttt{ℕ∞} form (\texttt{bezout\_\allowbreak plane\_\allowbreak enat}) are both
+recorded; both assume coprimality, so no infinite term occurs in either, and the \texttt{ℕ∞} version is a
+codomain choice, not an extension to common components.
+
+Two corollaries are recorded because later sections use them: Bézout for curves meeting in \texttt{mn}
+distinct points (the \texttt{MeetInDistinctPoints} case), and the transport of the identity through the bridge
+of Theorem 3.3.
+
+The route deserves a comment, and a correction of an earlier draft. Fulton obtains Bézout in \S{}5.3 from
+a graded count, an avoiding line and local--global lengths --- not from resultants, as an earlier draft of
+this paper said. Our proof differs in implementation rather than in architecture: the graded count is
+done as a dimension identity in a fixed degree, and the local--global step is an Artinian splitting of
+the affine slice \texttt{S/\allowbreak (F,G,L−1)} together with a comparison in high degree. That comparison is a real
+theorem and is where most of the 1,219 lines of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Bridge.lean}{\texttt{Bridge.\allowbreak lean}} go.
+
+\hypertarget{max-noethers-afbg-theorem}{%
+\section{Max Noether's AF+BG theorem}\label{max-noethers-afbg-theorem}}
+
+\textbf{Theorem 5.1} (AF+BG, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Noether.lean}{\texttt{Noether.\allowbreak lean}}, 799 lines). Let \texttt{F}, \texttt{G} be nonzero coprime homogeneous forms
+of degrees \texttt{m}, \texttt{n} over an algebraically closed field, and let \texttt{H} be homogeneous of degree \texttt{l} with
+\texttt{NoetherConditions\ F\ G\ H}. Then there are homogeneous \texttt{A}, \texttt{B} with \texttt{A\ $\in$\ S\_\{l$-$m\}}, \texttt{B\ $\in$\ S\_\{l$-$n\}}
+(and \texttt{A\ =\ 0} when \texttt{l\ \textless{}\ m}, \texttt{B\ =\ 0} when \texttt{l\ \textless{}\ n}) such that \texttt{H\ =\ A\ F\ +\ B\ G}. The cofactors are
+homogeneous of the forced degrees; nothing is claimed about their being nonzero.
+
+The proof has two steps.
+
+\emph{Step A (Nullstellensatz on a colon ideal).} Let \texttt{J\ =\ (F,\ G)\ \allowbreak :\ H}. If \texttt{L} vanishes at the origin
+(as every homogeneous \texttt{L} does) then \texttt{L\ ∈\ √J}. Indeed, if \texttt{x\ ≠\ 0} lies in \texttt{V(J)} then \texttt{F,\ G\ ∈\ J} give
+\texttt{F(x)\ =\ G(x)\ =\ 0}, Noether's condition at \texttt{x} supplies \texttt{C} with \texttt{C(x)\ ≠\ 0} and \texttt{C\ H\ ∈\ (F,\ G)}, and
+\texttt{C\ H\ ∈\ J} forces \texttt{C(x)\ =\ 0} --- a contradiction. So \texttt{V(J)\ $\subseteq$\ \{0\}}, the only prime of \texttt{S} containing \texttt{J}
+is the irrelevant one, and the Nullstellensatz puts \texttt{L} in the radical. Note that no reducedness or
+transversality of the intersection is used here, and that the argument applies to every linear form
+\texttt{L}, since every homogeneous \texttt{L} vanishes at the origin.
+
+\emph{Step B (a line that is a nonzerodivisor).} There is a linear form \texttt{L} vanishing at no common zero of
+\texttt{F} and \texttt{G}, hence a nonzerodivisor on \texttt{S/\allowbreak (F,G)}. What this step needs is an infinite field, so that a
+finite set of points is avoided by a line; algebraic closure enters it through
+\texttt{exists\_\allowbreak idealOfVars\_\allowbreak pow\_\allowbreak le}, which produces the power \texttt{(X)\^{}N\ $\subseteq$\ (F,\ G,\ L)}, and it also needs \texttt{m\ ≥\ 1},
+the \texttt{m\ =\ 0} branch being handled separately. Step A uses a different Nullstellensatz, the affine one
+(\texttt{vanishingIdeal\_\allowbreak zeroLocus\_\allowbreak eq\_\allowbreak radical}). Formally, the statement proved is that for such an
+\texttt{L}, \texttt{L\ p\ ∈\ (F,\ G)} implies \texttt{p\ ∈\ (F,\ G)}, for every \texttt{p}, by a substitution argument rather than by a
+dimension count. Chaining the two steps for this particular \texttt{L}: Step A gives a power \texttt{L\^{}k} with
+\texttt{L\^{}k\ H\ $\in$\ (F,\ G)}, and Step B removes the powers one at a time.
+
+The degree bookkeeping is separate and elementary: from a relation \texttt{a\ F\ +\ b\ G\ =\ H} one takes the
+degree-\texttt{l} homogeneous component of the equation, which gives \texttt{A\ =\ (component\ l−m\ of\ a)},
+\texttt{B\ =\ (component\ l−n\ of\ b)} --- the components of the \emph{cofactors}, not of \texttt{H}. In Lean the choice is a
+case split, \texttt{A\ \allowbreak :=\ if\ m\ ≤\ l\ then\ component\ (l−m)\ a\ else\ 0} and likewise for \texttt{B}
+(\texttt{exists\_\allowbreak homog\_\allowbreak cofactors}), because subtraction on \texttt{ℕ} truncates: the unconditional component formula
+would be false in the branches \texttt{l\ \textless{}\ m} and \texttt{l\ \textless{}\ n}. An earlier draft described this as assembling
+cofactors of homogeneous components of \texttt{H}; that is not what is proved.
+
+\textbf{Theorem 5.2} (reduced AF+BG). Let \texttt{K} be algebraically closed, \texttt{F}, \texttt{G} nonzero coprime homogeneous
+forms of degrees \texttt{m}, \texttt{n} meeting in \texttt{mn} distinct points, and let \texttt{H} of degree \texttt{l} vanish at all of
+them. Then \texttt{H\ ∈\ (F,\ G)}.
+
+\textbf{Theorem 5.3} (Noether's condition in local form). For homogeneous forms \texttt{F}, \texttt{G}, \texttt{H}, Noether's
+condition at \texttt{P} is equivalent to \texttt{H\ ∈\ (F,\ G)\ S\_\allowbreak p}; in a chart it is equivalent to the corresponding
+statement in the affine local ring. This is the bridge between the global definition of \S{}2 and the
+local computations of \S{}5 (Steps A and B), and it is proved for any field. Homogeneity of \texttt{F}, \texttt{G}, \texttt{H}
+is required: the condition is stated with a homogeneous multiplier, and no version without homogeneity
+is proved here.
+
+\textbf{Theorem 5.4} (multiplicity bound implies Noether). For homogeneous forms \texttt{F}, \texttt{G}, \texttt{H}, if
+\texttt{I(P;\ F,\ G)\ ≤\ mult\_\allowbreak P(H)} at every common zero, then \texttt{H} satisfies Noether's condition
+(\texttt{noetherConditions\_\allowbreak of\_\allowbreak multBound}, any field). The converse is neither proved nor used here; the
+formalisation records this one-directional criterion and its AF+BG consequence under algebraic closure
+(\texttt{afbg\_\allowbreak of\_\allowbreak multBound}), and does not use either as a definition.
+
+\textbf{Theorem 5.5} (vanishing plus distinctness). Let \texttt{F}, \texttt{G} be nonzero coprime homogeneous forms of
+degrees \texttt{m}, \texttt{n} over an algebraically closed field meeting in \texttt{mn} distinct points \texttt{P\ i}, and let \texttt{H}
+be homogeneous. Then the following are equivalent: \texttt{H\ ∈\ (F,\ G)}; \texttt{H} vanishes at every \texttt{P\ i}; and
+\texttt{H} satisfies Noether's condition at every \texttt{P\ i}. The three forms are recorded separately
+(\texttt{mem\_of\_vanishes\_and\_distinct\textquotesingle{}} for the unrestricted degree, with \texttt{vanishingIdeal\_\allowbreak eq\_\allowbreak span} and
+\texttt{anchor\_\allowbreak noetherConditions\_\allowbreak reduced}) because later sections cite them in different shapes. In this reduced case the
+Noether condition is automatic from vanishing, which is why Theorem 5.2 can be stated with vanishing
+alone.
+
+\hypertarget{cayleybacharach}{%
+\section{Cayley--Bacharach}\label{cayleybacharach}}
+
+Three statements are proved, in contrasting shapes.
+
+\textbf{Theorem 6.1} (general position, any field; \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/CBGeneral.lean}{\texttt{CBGeneral.\allowbreak lean}}, 237 lines). Let \texttt{F}, \texttt{G} be nonzero
+coprime forms of degrees \texttt{m}, \texttt{n} with \texttt{3\ ≤\ m\ +\ n}, and let \texttt{v\ i} be \texttt{mn} vectors --- the declaration
+quantifies over vectors, so only the \texttt{mn\ −\ 1} entries other than \texttt{v\ j} are constrained. If those
+\texttt{mn\ −\ 1} vectors impose independent conditions on forms of degree \texttt{m\ +\ n\ −\ 3} --- that is, the space of
+such forms through them has dimension \texttt{C(m+n−1,\ 2)\ −\ (mn\ −\ 1)} --- then every form \texttt{E} of degree
+\texttt{m\ +\ n\ −\ 3} through those points vanishes at \texttt{P\ j}, and indeed lies in \texttt{(F,\ G)}. Because the
+independence count fixes the number of entries, it forces the \texttt{mn\ −\ 1} vectors to be pairwise
+non-proportional, and nonzero whenever \texttt{m\ +\ n\ −\ 3\ ≥\ 1}; only \texttt{v\ j} itself is unrestricted. The
+declaration therefore covers exactly the general-position configurations, not arbitrary lists.
+
+The proof is a dimension count from Theorem 4.1 and needs no AF+BG. This is the version that
+specialises to the published cubic theorem once the independence hypothesis is known to be automatic;
+for an arbitrary list of common zeros it is \emph{not} automatic (eight of the nine points may coincide),
+which is why the hypothesis is stated explicitly.
+
+\textbf{Corollary 6.2} (cubic case, general position). For \texttt{m\ =\ n\ =\ 3} and nine common zeros of two coprime
+cubics, \emph{assuming} the independence hypothesis on the first eight points, every cubic through those
+eight vanishes at the ninth and lies in the span of the two cubics. This is the general-position cubic
+theorem with its hypothesis retained; the next corollary shows when the hypothesis is automatic.
+
+\textbf{Corollary 6.2b} (automatic independence). For two nonzero coprime cubics meeting in nine distinct
+points, in the sense of Definition 2.4, over an algebraically closed field, the independence
+hypothesis of Corollary 6.2 holds automatically (\texttt{cayleyBacharach\_\allowbreak cubic\_\allowbreak hind}).
+
+\textbf{Theorem 6.3} (distinct points, no independence hypothesis; \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Reduced.lean}{\texttt{Reduced.\allowbreak lean}}, 432 lines). Let \texttt{K} be
+algebraically closed, let \texttt{F}, \texttt{G} be nonzero coprime homogeneous forms of degrees \texttt{m}, \texttt{n} meeting in
+the \texttt{mn} distinct points \texttt{P\ i} of Definition 2.4, and let \texttt{E} be a form of degree \texttt{s} with
+\texttt{s\ +\ 3\ ≤\ m\ +\ n} vanishing at every \texttt{P\ i} with \texttt{i\ ≠\ j}. Then \texttt{E(P\ j)\ =\ 0}.
+
+The proof, in the order the code uses:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Take two distinct lines \texttt{M₁}, \texttt{M₂} through \texttt{P\ j}. Each of \texttt{M₁\ E}, \texttt{M₂\ E} vanishes at every point of
+  the intersection (at \texttt{P\ j} because the line does), so both lie in \texttt{(F,\ G)} by reduced AF+BG
+  (Theorem 5.2).
+\item
+  The two-line Koszul lemma (Lemma 6.4.1) then gives \texttt{E\ ∈\ (F,\ G)}, hence \texttt{E(P\ j)\ =\ 0}.
+\end{enumerate}
+
+Two further results are in the module for the degree bookkeeping and the converse direction, and are
+not inputs to that proof: existence of a separator of degree \texttt{m\ +\ n\ −\ 2} at each point, and the Hilbert
+function identity \texttt{dim\ (I\_\allowbreak Γ)\_\allowbreak d\ +\ dim\ (S/\allowbreak (F,G))\_\allowbreak d\ =\ C(d+2,\ 2)}, where \texttt{I\_\allowbreak Γ} is the ideal of forms through
+the \texttt{mn} points. The identity follows from reduced AF+BG (\texttt{vanishingIdeal\_\allowbreak eq\_\allowbreak span}) and the graded count
+(\texttt{finrank\_\allowbreak quotPiece\_\allowbreak add}), not from Theorem 4.1. An earlier draft listed them as the proof's ingredients
+in the wrong order; the direct proof above does not use them.
+
+\textbf{Theorem 6.4} (full Cayley--Bacharach; \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/CBFull.lean}{\texttt{CBFull.\allowbreak lean}}, 282 lines). The same statement as Theorem 6.3,
+proved independently on the second machine from AF+BG with the two-line Koszul lemma. This is a second
+implementation of the same theorem, not a strengthening: the hypotheses are identical, and the
+difference is that \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Reduced.lean}{\texttt{Reduced.\allowbreak lean}} phrases the lemma with \texttt{¬\ M₁\ ∣\ M₂} and carries the separator
+lemmas, while \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/CBFull.lean}{\texttt{CBFull.\allowbreak lean}} phrases it with \texttt{IsRelPrime\ M₁\ M₂} and adds the cubic corollaries. An
+earlier draft presented the second as a proof with a weaker hypothesis; that was wrong.
+
+\textbf{Lemma 6.4.1} (Koszul replacement). Let \texttt{K} be any field, \texttt{F}, \texttt{G} nonzero homogeneous forms of
+degrees \texttt{m}, \texttt{n} with \texttt{IsRelPrime\ F\ G}, let \texttt{M₁}, \texttt{M₂} be nonzero linear forms with \texttt{¬\ M₁\ ∣\ M₂} (in
+\href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/CBFull.lean}{\texttt{CBFull.\allowbreak lean}}: \texttt{IsRelPrime\ M₁\ M₂}), and let \texttt{Y} be a form of degree \texttt{s} with \texttt{s\ +\ 3\ ≤\ m\ +\ n}. If
+\texttt{M₁\ Y} and \texttt{M₂\ Y} lie in \texttt{(F,\ G)}, then \texttt{Y\ ∈\ (F,\ G)}.
+
+\emph{Proof.} Write \texttt{M₁\ Y\ =\ A\ F\ +\ B\ G} and \texttt{M₂\ Y\ =\ C\ F\ +\ D\ G} with homogeneous cofactors
+(\texttt{exists\_\allowbreak homog\_\allowbreak cofactors}, which needs no algebraic closure). The two relations combine into a syzygy
+\texttt{(M₂\ A\ −\ M₁\ C)\ F\ =\ (M₁\ D\ −\ M₂\ B)\ G}; coprimality gives \texttt{G\ \textbar{}\ M$_2$\ A\ $-$\ M$_1$\ C}, but that form has degree
+\texttt{s\ +\ 2\ $-$\ m\ \textless{}\ n}, so it is zero, and then \texttt{M₂\ A\ =\ M₁\ C}, \texttt{M₂\ B\ =\ M₁\ D}. The branch \texttt{n\ =\ 0} is separate
+and is not an \texttt{A\ =\ C\ =\ 0} argument: a nonzero homogeneous \texttt{G} of degree \texttt{0} is a nonzero constant, so
+\texttt{(F,\ G)} is the unit ideal and every form is already a member. Since \texttt{M₁} is coprime to \texttt{M₂}, \texttt{M₁}
+divides \texttt{A} and \texttt{B}, and cancelling \texttt{M₁} from \texttt{M₁\ Y\ =\ A\ F\ +\ B\ G} gives \texttt{Y\ ∈\ (F,\ G)}. The hypotheses
+\texttt{M₁\ ≠\ 0} and \texttt{¬\ M₁\ ∣\ M₂} are both needed: with \texttt{M₁\ =\ 0} the lemma is false.
+
+The Cayley--Bacharach statement then follows: take two distinct lines through \texttt{P\ j}; for \texttt{E} of degree
+\texttt{s\ ≤\ m\ +\ n\ −\ 3} vanishing off \texttt{P\ j}, both \texttt{M₁\ E} and \texttt{M₂\ E} vanish on all of \texttt{Γ}, hence lie in
+\texttt{(F,\ G)} by Theorem 5.2, hence \texttt{E\ ∈\ (F,\ G)} by the lemma, hence \texttt{E(P\ j)\ =\ 0}. The descending induction
+over degrees that the design anticipated is not needed, and neither is the Gorenstein duality of the
+two-variable quotient.
+
+\textbf{Theorem 6.5} (cubics). Let \texttt{K} be algebraically closed and let \texttt{F}, \texttt{G} be two nonzero coprime cubic
+forms meeting in nine distinct points; a cubic \texttt{E} through eight of them lies in the span of \texttt{F} and
+\texttt{G} and vanishes at the ninth. This is Theorem 6.4 at \texttt{m\ =\ n\ =\ 3}, \texttt{s\ =\ 3}, proved directly from the
+full theorem and not through the general-position route. Corollary 6.2b (automatic independence) is a
+separate consequence, proved afterwards; it is what connects this statement to the general-position
+formulation, and it is not a dependency of Theorem 6.5. The algebraic closure is inherited from the
+section and is stated here explicitly.
+
+\hypertarget{what-was-checked}{%
+\section{What was checked}\label{what-was-checked}}
+
+The library is checked by a gate and a tamper suite, and comes with a battery of further layers. The gate
+rebuilds the tree; scans it for forbidden tokens (\texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_\allowbreak decide}, and the
+escapes by which an axiom report could be forged); prints the axioms of the 65 declarations the paper
+relies on; and sweeps every constant defined in a \texttt{PaperM} module. It passes with all 65 on \texttt{propext},
+\texttt{Classical.\allowbreak choice} and \texttt{Quot.\allowbreak sound}, and 852 constants swept with none nonstandard. The tamper suite
+rejects 6/6 planted defects (3/3 of the deep variants). Beyond that:
+
+{\scriptsize\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+layer
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+result
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+conclusion mutations & 438 mutants generated on the 307 source theorems; 434 rejected; the 4 survivors individually re-checked, 0 genuine \\
+contradiction probe & no contradiction derived; 215 probed \\
+hypothesis ablation & 412 \texttt{NEEDED}, 1 documented \texttt{UNUSED}, 0 bad controls \\
+satisfiability & the 29 headline declarations of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/AxiomsAll.lean}{\texttt{checks/\allowbreak AxiomsAll.\allowbreak lean}} instantiated with concrete objects; 29/29 compile with every hypothesis discharged \\
+counterexample (\S{}2) & proved in \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Counterexample.lean}{\texttt{checks/\allowbreak Counterexample.\allowbreak lean}}; standard axioms only \\
+restatement audit & every numbered statement restated and compared with the Lean statement: 60 rows, findings applied \\
+blind re-formalisation & a writer without the library rebuilt 26 statements from a name-stripped list; 22 pairs resolved \\
+prior art & 106 recorded evidence entries across Lean, GitHub, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq and Metamath \\
+fresh-clone receipts & two build machines at the pinned commit; the second marked PARTIAL for its automated manifest comparison \\
+\end{longtable}}
+
+The battery shows that the proofs are accepted and use only the standard axioms, and that the tested
+mutations and ablations failed as recorded. It does not show that every hypothesis is necessary, or that
+no contradiction could ever be derived; and it does not by itself show that the formal statements mean
+what this text says --- that is what the restatement audit, the bridge audit and the blind re-formalisation
+address, and none of these layers replaces the author's hand check, which is the final gate.
+
+\textbf{Pinned tree.} The development is public at \texttt{https\allowbreak :/\allowbreak /\allowbreak github.\allowbreak com/\allowbreak jpbald93/\allowbreak paperm\_\allowbreak plane\_\allowbreak curves}.
+Commit \texttt{9ad60d42cbf8d6818ddb1a5cc787fab4328ef958}, 81 tracked files: twelve library modules, \texttt{5,903}
+lines, plus a \texttt{16}-line root that imports eleven of them --- \texttt{Layer9Bridge} is built by the gate explicitly
+and is not in the root's import closure. The five check programs tracked at that commit add \texttt{187} lines,
+so all eighteen tracked Lean files total \texttt{6,106} lines; three additively committed later files add the
+layer-8 witnesses (\texttt{e34b287}, 475 lines) and the counterexample (\texttt{6c87bd4}, 369 lines), the library
+byte-identical in all three commits. A clean clone of the pinned commit builds in 30.0 s (8,718 jobs) on
+one machine and 86.7 s on the other, and in both the gate prints \texttt{PASS\ (65\ declarations,\ standard\ axioms\ only)} and the tamper suite \texttt{PASS\ (6/\allowbreak 6\ defects\ rejected)}; the second machine's receipt is marked
+PARTIAL because its automated manifest comparison could not run, its build, gate, tamper and axiom runs
+all passing. One packaging defect is recorded: \texttt{gate.\allowbreak sh} regenerates two tracked files and can reorder
+their import lines, and the tamper suite rewrites ten tracked logs, so \texttt{git\ status} is not clean after a
+gate run; no declaration changes.
+
+The full record --- each layer's exact command and output, the receipts, the reviews and their
+dispositions, the numbers audit and the recorded limits --- is the companion document \texttt{COMPANION.\allowbreak md},
+deposited with this paper and kept in \texttt{github.\allowbreak com/\allowbreak jpbald93/\allowbreak LEAN-verification/\allowbreak PaperM}.
+
+\hypertarget{related-work-and-what-is-new}{%
+\section{Related work and what is new}\label{related-work-and-what-is-new}}
+
+Bézout's theorem for the projective plane, including the multiplicity-weighted form, is available in a
+formal benchmark (\texttt{lean-eval}, \texttt{bezout\_\allowbreak projective\_\allowbreak multiplicity}) with several accepted solutions, and
+in a public submission that also uses a graded count plus an Artinian decomposition of the affine slice
+(\texttt{Pksingh1992/\allowbreak lean-bezout-multiplicity}). Our Theorem 4.3 is a reproof in a related architecture, not a
+first, and the local--global decomposition as an idea is theirs as much as ours.
+
+Max Noether's AF+BG theorem was formalised one week before this development, independently, in
+\texttt{FormalCommons/\allowbreak plane-curves} (pull requests \#315, merged 2026-11-19, proving the ideal-membership and
+degree forms for projective \textbf{plane} curves --- only its Noether-condition definition and some
+preliminary infrastructure are general-dimensional; \#275 for Fulton's axiomatic characterisation of the
+local intersection number; \#306 for Bézout with multiplicities). That library was not known to us
+before the search reported here. We therefore claim no priority for AF+BG, for the degree form of it,
+or for the axiomatic characterisation of multiplicity; our \S{}3 and \S{}5 are an independent second
+formalisation. The definitions differ in a precise way: \texttt{FormalCommons} builds on the local ring
+\texttt{HomogeneousLocalization.\allowbreak AtPrime} of the homogeneous point ideal --- the degree-zero projective local
+ring --- while this development defines \texttt{mult\_\allowbreak P} through the point ideal and its powers and \texttt{I(P;F,G)}
+as the length over the full localisation \texttt{S\_\allowbreak p}, comparing it with the chart localisation in the bridge
+(Theorem 3.3). Its statements and proof scripts
+were read in the prior-art audit but nothing there was compiled or axiom-checked, so no comparison of
+the two proofs is claimed.
+
+For the Cayley--Bacharach theorem the picture is different, and an earlier draft got it wrong in both
+directions. The cubic (nine-point) case is \textbf{fully formalised already}, in our own earlier development
+\texttt{jpbald93/\allowbreak cayley-bacharach} (September--October 2026): the classical statement over any field --- two
+nonzero coprime cubics meeting in nine distinct points, every cubic through eight of them vanishes at
+the ninth --- is proved with \textbf{no independence hypothesis}
+(\texttt{CayleyBacharach/\allowbreak L15Classical.\allowbreak lean\ \allowbreak :\ Classical.\allowbreak l15\_\allowbreak cb}), together with the scalar-span form
+\texttt{F\ =\ a\ F₁\ +\ b\ F₂} (\texttt{cov\_\allowbreak CB1\_\allowbreak a\_\allowbreak linear}) and finite-field and general-position variants. A restricted
+residual version for a cubic with a simple point is in \texttt{FormalCommons/\allowbreak plane-curves}
+(\texttt{Cubic/\allowbreak Residual.\allowbreak lean}). The cubic statement is therefore not new and we claim no priority for it; the
+earlier draft's ``with a linear-independence hypothesis on the pencil'' understated the prior art, ours
+included.
+
+A second group of declarations in the same library is closer to the general case than the cubic one,
+and an earlier draft of this paper did not cite it. Its AF+BG theorem
+(\texttt{Projective/\allowbreak Noether/\allowbreak Basic.\allowbreak lean\ \allowbreak :\ mem\_\allowbreak span\_\allowbreak pair\_\allowbreak iff\_\allowbreak forall\_\allowbreak noetherConditionsAt}) gives, for homogeneous
+\texttt{F}, \texttt{G}, \texttt{H} with \texttt{F} prime to \texttt{G}, the equivalence between \texttt{H\ ∈\ (F,\ G)} and Noether's condition at
+every common zero; on the reduced complete intersection the condition is automatic at the \texttt{de} distinct
+simple points, so the all-point membership statement this paper's Theorem 5.2 states is available
+there. \texttt{Projective/\allowbreak Noether/\allowbreak Conditions.\allowbreak lean\ \allowbreak :\ exists\_\allowbreak isHomogeneous\_\allowbreak intersectionCycle\_\allowbreak eq\_\allowbreak sub\_\allowbreak of\_\allowbreak card\_\allowbreak eq\_\allowbreak mul}
+is the corresponding \textbf{cycle-level} consequence (Fulton \S{}5.5's residual-intersection corollary, case
+(1)): for homogeneous \texttt{F}, \texttt{G}, \texttt{H} of degrees \texttt{d}, \texttt{e}, \texttt{r} with \texttt{0\ \textless{}\ d}, \texttt{F} prime to \texttt{H}, and the
+intersection set exactly \texttt{de} distinct points at which \texttt{H} vanishes, it yields \texttt{e\ ≤\ r} and a nonzero
+homogeneous \texttt{B} of degree \texttt{r\ −\ e}, prime to \texttt{F}, with \texttt{B\ •\ F\ =\ H\ •\ F\ −\ G\ •\ F} as an identity of
+intersection cycles on \texttt{F} --- not a polynomial identity. Neither form concludes vanishing at an omitted
+point. What separates Theorem 6.3 from this prior art is therefore the omitted-point step: two lines
+\texttt{M₁}, \texttt{M₂} through the omitted point make \texttt{M₁E} and \texttt{M₂E} vanish everywhere, all-point AF+BG puts both
+in \texttt{(F,\ G)}, and the two-line Koszul lemma (Lemma 6.4.1) returns \texttt{E\ ∈\ (F,\ G)}. The novelty claimed in
+(i) below is that step and its formalisation, not the all-point form, which exists.
+
+For arbitrary degrees \texttt{m}, \texttt{n} the searches documented in the dossier found no formalisation. The claim
+is scoped to those searches, which ran on 2026-11-27: local Mathlib source and its theorem catalogues,
+GitHub code and repository search, the Lean Zulip, the AFP, the Mizar MML, HOL Light, Rocq/Coq and
+Metamath, 106 recorded evidence entries in all --- queries, repeats and failed attempts included
+(\texttt{L15\_\allowbreak EVIDENCE.\allowbreak tsv}). Global third-party code search was not
+available to us, the AFP and Mizar searches reached only their public search pages and did not compile
+anything, and a project whose name and description do not mention the theorem would have been missed.
+We therefore write ``not found'', not ``does not exist''. A dossier with every query and every hit is kept
+with the formalisation.
+
+\textbf{What is new, precisely.} (i) The omitted-point step of the Cayley--Bacharach theorem for arbitrary
+degrees \texttt{m}, \texttt{n}, in the reduced form of Theorem 6.3: given the all-point (residual) AF+BG form, the
+two-line Koszul lemma (Lemma 6.4.1) yields the theorem at the omitted point, without the socle or
+Gorenstein computation that the design had assumed necessary. Both the reduced input and the two-line
+trick are classical and the all-point membership form is available in \texttt{FormalCommons/\allowbreak plane-curves}
+(\S{}8), so the claim is the combination and its formalisation. (ii) The general-position form over any field with the
+independence hypothesis stated explicitly; inside this development, the derivation of the cubic theorem
+from the arbitrary-degree one and the automatic-independence step for nine distinct points of two
+cubics --- the cubic statement itself is prior art (\S{}8), and our own any-field theorem is strictly more
+general than the algebraically closed cubic case proved here, so this is a new proof of a special case
+of a known theorem, not a new theorem.
+(iii) Two implementations of the same reduction (\href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Reduced.lean}{\texttt{Reduced.\allowbreak lean}}, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/CBFull.lean}{\texttt{CBFull.\allowbreak lean}}), which served as a
+cross-check --- with a limit stated: they share \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Noether.lean}{\texttt{Noether.\allowbreak lean}}, \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/PaperM/Graded.lean}{\texttt{Graded.\allowbreak lean}} and the cofactor lemma, and
+differ in the Koszul phrasing (the line choice and the separator lemmas), so the independent surface is
+that step, not the whole chain. (iv) The bridges tying the two internal definitions of multiplicity to
+each other and to Fulton's (Lemma 3.2(c), Theorem 3.3), which is what makes the statements comparable
+with the textbook. The two-line lemma itself is classical; we claim the implementation, not the trick.
+
+\hypertarget{limitations}{%
+\section{Limitations}\label{limitations}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Interpretation gap.} See \S{}7. The statements are compared with the classical ones by a
+  restatement audit, a blind re-formalisation and a bridge audit, all reported and applied here; what
+  they still do not establish is that a reader of the prose and a reader of the Lean must read every
+  sentence the same way. The blind pass used a hand-written statement list, not the text of this
+  paper, and the third-party proofs it cites were read, not compiled. The author's hand check remains
+  the final gate.
+\item
+  \textbf{Field hypotheses.} Bézout, AF+BG and the distinct-point Cayley--Bacharach assume an algebraically
+  closed field; the general-position form, the bridges and the Koszul lemma hold over any field. The
+  formalisation records the weakest hypothesis it proves, and does not upgrade a theorem by assuming
+  more. The abstract's earlier phrase ``algebraic closure exactly where the mathematics needs it'' was
+  too strong: the distinct-point theorem is proved over algebraically closed fields although the
+  mathematics extends beyond them.
+\item
+  \textbf{The degree bound.} \texttt{s\ +\ 3\ ≤\ m\ +\ n} is used rather than \texttt{s\ ≤\ m\ +\ n\ −\ 3}, because subtraction on
+  \texttt{ℕ} truncates; the two are equivalent in \texttt{ℤ} and in \texttt{ℕ} only under \texttt{3\ ≤\ m\ +\ n}. No lemma asserting
+  an unconditional equivalence exists, and none is claimed.
+\item
+  \textbf{\texttt{MeetInDistinctPoints} does not bake in transversality.} It requires distinct nonzero common
+  zeros only; multiplicity one and completeness of the intersection are then derived from Bézout for
+  coprime forms over an algebraically closed field (\texttt{meetInDistinct\_\allowbreak spec}). The earlier draft said the
+  opposite.
+\item
+  \textbf{Not covered.} The Gorenstein/socle structure of a two-variable complete intersection is not
+  formalised (it is not needed); resultants are not developed; additivity of single-curve multiplicity
+  on products, and the equality \texttt{mult\_\allowbreak P(L)\ =\ 1} for a line through \texttt{P} not containing a component of
+  \texttt{H}, are not proved (only the estimate of Lemma 3.2(b) is); and the paper says nothing about the
+  higher-dimensional Cayley--Bacharach conjectures of Eisenbud--Green--Harris. (The \S{}2 counterexample is
+  formalised: \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Counterexample.lean}{\texttt{checks/\allowbreak Counterexample.\allowbreak lean}}, committed at \texttt{6c87bd4}, proves over any field that the
+  common zeros are exactly the three listed points, that \texttt{H} vanishes at all of them and that
+  \texttt{H\ ∉\ (F,\ G)}, and over a field with \texttt{2\ ≠\ 0} the local lengths \texttt{2,\ 1,\ 1}.) Satisfiability witnesses are machine-checked
+  for the 29 headline declarations of \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/AxiomsAll.lean}{\texttt{checks/\allowbreak AxiomsAll.\allowbreak lean}}: eight in \texttt{checks/\allowbreak w\_\allowbreak easy.\allowbreak lean} (four over
+  $\mathbb{Q}$, four over $\mathbb{C}$), twenty-one in \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/Satisfiability.lean}{\texttt{checks/\allowbreak Satisfiability.\allowbreak lean}}, with \href{https://github.com/jpbald93/paperm_plane_curves/blob/4a66462/checks/SatisfiabilityB.lean}{\texttt{checks/\allowbreak SatisfiabilityB.\allowbreak lean}}
+  re-deriving four of them by a shorter route. That list is not every hypothesis-bearing lemma the
+  paper cites --- for example \texttt{graded\_\allowbreak finrank\_\allowbreak boundary}, \texttt{intMult\_\allowbreak linForm}, \texttt{exists\_\allowbreak homog\_\allowbreak cofactors},
+  \texttt{cayleyBacharach\_\allowbreak cubic\_\allowbreak hind} and \texttt{imposesIndependentConditions\_\allowbreak of\_\allowbreak distinct} are used inside witnesses
+  or are not witnessed as targets, and no numbered statement's own declaration is witnessed when it
+  sits outside the list --- Corollary 6.2 (\texttt{cayleyBacharach\_\allowbreak cubic}), Theorem 5.3, Lemma 6.4.1 and the
+  bridge of Theorem 3.3 among them --- and the witnesses themselves lean on the library where a
+  hypothesis is a library theorem (\S{}7). The three witness programs and the counterexample check are
+  committed at \texttt{e34b287} and \texttt{6c87bd4}, children of the pinned commit \texttt{9ad60d4} that add only files
+  under \texttt{checks/\allowbreak } (the library is byte-identical between the three commits), in the public repository
+  \texttt{github.\allowbreak com/\allowbreak jpbald93/\allowbreak paperm\_\allowbreak plane\_\allowbreak curves}; the tree at \texttt{6c87bd4}
+  builds with \texttt{lake\ build} (8718 jobs) and its gate prints \texttt{PASS\ (65\ declarations,\ standard\ axioms\ \ \ \ only)}. The two witness files that once shared a helper name (\texttt{relPrime\_\allowbreak X1\_\allowbreak X2\_\allowbreak C}) were renamed
+  (\texttt{relPrime\_\allowbreak X1\_\allowbreak X2\_\allowbreak C\_\allowbreak w}, and \texttt{relPrime\_\allowbreak lines\_\allowbreak B} in \texttt{SatisfiabilityB.\allowbreak lean}) so all three build in one
+  tree; the layer-8 reports of 2026-11-27 predate the rename and were rerun at \texttt{e34b287}.
+\item
+  \textbf{Common components.} Finiteness for nonzero coprime forms is proved. No exported theorem states
+  ``\texttt{I(P;F,G)\ =\ ⊤} iff \texttt{F} and \texttt{G} share a component through \texttt{P}'', and the local notion of ``share a
+  component through \texttt{P}'' is not developed. Likewise, the nonemptiness of the intersection for positive
+  degrees, the failure of the converse of the multiplicity criterion, and the failure of the Noether
+  equivalence without homogeneity are stated in the text as consequences or remarks, not as
+  declarations.
+\end{enumerate}
+
+\hypertarget{note-on-authorship-and-tool-use}{%
+\section{Note on authorship and tool use}\label{note-on-authorship-and-tool-use}}
+
+The author directed this work and hand-checked its mathematics against the development; an earlier
+check of the text did not catch several sentence-level defects that two referee passes then found and
+that are corrected here. The author's hand check remains the final gate (\S{}7, \S{}9.1). The Lean proof scripts and the prose drafts were produced
+with automated tools under his direction; the mathematics, the choice of theorems, the hypotheses and
+the final text are his.
+
+\hypertarget{references}{%
+\section*{References}\label{references}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  W. Fulton, \emph{Algebraic Curves: An Introduction to Algebraic Geometry}, Benjamin, 1969; \S{}3.3
+  (intersection numbers), \S{}5.1 (projective plane curves), \S{}5.3 (Bézout's theorem), \S{}5.5 (Max Noether's
+  fundamental theorem), \S{}5.6 (applications: Pascal, cubic Cayley--Bacharach).
+\item
+  D. Eisenbud, M. Green, J. Harris, ``Cayley--Bacharach theorems and conjectures'', \emph{Bull. Amer. Math.
+  Soc.} 33 (1996), 295--324.
+\item
+  A. Cayley, ``On the intersection of curves'', \emph{Cambridge Mathematical Journal} 3 (1843), 211--213.
+\item
+  I. Bacharach, ``Ueber den Cayley'schen Schnittpunktsatz'', \emph{Math. Ann.} 26 (1886), 275--299.
+\item
+  M. Noether, ``Ueber einen Satz aus der Theorie der algebraischen Functionen'', \emph{Math. Ann.} 6 (1873),
+  351--359.
+\item
+  The Mathlib Community, \emph{Mathlib4} (Lean 4 mathematical library), release \texttt{v4.\allowbreak 33.\allowbreak 1}, commit
+  \texttt{0df444a360eaa60ab8c11dca51a86af692955474} (the manifest rev of the pinned tree).
+\item
+  \texttt{lean-eval} benchmark, task \texttt{bezout\_\allowbreak projective\_\allowbreak multiplicity} (prior formalisation of Bézout).
+\item
+  \texttt{Pksingh1992/\allowbreak lean-bezout-multiplicity} (graded-count and affine-slice formalisation of Bézout with
+  multiplicities), commit \texttt{1babfc4b4d91cd4536896591d24a0a1587070395}.
+\item
+  \texttt{FormalCommons/\allowbreak plane-curves}, pull requests \#275, \#306 (merge \texttt{8330a40}, 2026-11-19) and \#315
+  (merge \texttt{eca8c2d}, 2026-11-19): Fulton's axiomatic intersection number, Bézout with multiplicities,
+  and Max Noether's AF+BG theorem. Its \texttt{Noether/\allowbreak Conditions.\allowbreak lean} and \texttt{Cubic/\allowbreak Residual.\allowbreak lean} were read
+  at commit \texttt{6294d7c} (2026-11-20). The same library's
+  \texttt{Projective/\allowbreak Noether/\allowbreak Conditions.\allowbreak lean\ \allowbreak :\ exists\_\allowbreak isHomogeneous\_\allowbreak intersectionCycle\_\allowbreak eq\_\allowbreak sub\_\allowbreak of\_\allowbreak card\_\allowbreak eq\_\allowbreak mul}
+  is the arbitrary-degree residual-intersection form discussed in \S{}8.
+\item
+  \texttt{jpbald93/\allowbreak cayley-bacharach}, our own earlier development (September--October 2026), commit
+  \texttt{d9c674c} (2026-10-22), and its re-export in \texttt{competemath/\allowbreak tengoku}: the cubic Cayley--Bacharach
+  theorem with no independence hypothesis (\texttt{CayleyBacharach/\allowbreak L15Classical.\allowbreak lean}), the scalar-span form,
+  the finite-field thresholds, and the general-position variants.
+\end{enumerate}
+
+
+\end{document}

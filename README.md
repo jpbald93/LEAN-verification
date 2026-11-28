@@ -17,6 +17,7 @@ Supporting material for the papers by Josh Bald (ORCID 0009-0002-1317-6489) on f
 | [`PaperG-triangle-centres`](PaperG-triangle-centres/) | Triangle centres in Lean 4: the Nagel line family and the symmedian and Brocard points |
 | [`PaperH-triangle-inequalities`](PaperH-triangle-inequalities/) | Classical triangle inequalities and the Fermat–Napoleon configuration in Lean 4 |
 | [`PaperL-clifford-chain`](PaperL/) | Clifford's chain of circle theorems for arbitrary n on the Riemann sphere, formalised in Lean 4 |
+| [`PaperM-plane-curves`](PaperM/) | Bézout with multiplicities, Max Noether's AF+BG theorem and the general Cayley–Bacharach theorem in Lean 4 |
 | [`Pascal-Brianchon`](Pascal-Brianchon/) | Pascal's hexagon theorem over an arbitrary field, formalised in Lean 4 |
 | [`Primitive-root-families`](Primitive-root-families/) | Primitive roots modulo primes 2^kℓ+1, formalised in Lean 4: Chebyshev's base-10 criterion and the least primitive root of a safe prime |
 | [`Triangle-Simplex`](Triangle-Simplex/) | Five classical theorems on triangles and simplices, formalised in Lean 4 with Mathlib: Carnot, Viviani, De Gua, the Japanese theorem and Poncelet's porism |

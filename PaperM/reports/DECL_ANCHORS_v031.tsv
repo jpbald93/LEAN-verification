@@ -1,0 +1,37 @@
+name	kind	file : line	the paper sentence or § where it is cited	resolves (yes/no)
+NoetherConditions	def	PaperM/Defs.lean : 87	§2 Definition 2.3: "We write NoetherConditions F G H"; §5 Theorem 5.1	yes
+intersectionMult_ne_top	theorem	PaperM/DefsBridge.lean : 492	§2 Definition 2.2: nonzero coprime F, G give finite intersection multiplicity	yes
+afbg_of_multBound	theorem	PaperM/Noether.lean : 647	§2 Definition 2.3 second remark; §5 Theorem 5.4: multiplicity bound implies Noether	yes
+MeetInDistinctPoints	def	PaperM/Defs.lean : 108	§2 Definition 2.4; §4 distinct-point corollaries; §7 definition inventory; §9 item 4	yes
+meetInDistinct_spec	theorem	PaperM/Noether.lean : 729	§2 Definition 2.4 and §9 item 4: completeness and multiplicity one follow from Bézout	yes
+anchor_meetInDistinctPoints	theorem	PaperM/Anchor.lean : 113	§2 Definition 2.4: anchor for the consequences of MeetInDistinctPoints	yes
+intMult_mul_left	theorem	PaperM/Mult.lean : 819	§3 Lemma 3.2(a): additivity of intersection multiplicity in the left product	yes
+intMult_linForm	theorem	PaperM/Mult.lean : 626	§3 Lemma 3.2(a): independent linear forms through P meet with multiplicity one	yes
+intMult_ne_zero_iff	theorem	PaperM/Mult.lean : 374	§3 Lemma 3.2(a): nonzero intersection multiplicity iff P lies on both curves	yes
+one_le_intMult	theorem	PaperM/Mult.lean : 390	§3 Lemma 3.2(a): a common point has intersection multiplicity at least one	yes
+multP_mul_multP_le_intMult	theorem	PaperM/Mult.lean : 1069	§3 Lemma 3.2(a): product of single-form multiplicities is a lower bound	yes
+multAt_pos_iff	theorem	PaperM/MultBridge.lean : 312	§3 Lemma 3.2(b): positive multiplicity iff a nonzero form vanishes at P	yes
+multAt_eq_zero_iff	theorem	PaperM/MultBridge.lean : 318	§3 Lemma 3.2(b): zero multiplicity iff a nonzero form does not vanish at P	yes
+multAt_le_intMult	theorem	PaperM/MultBridge.lean : 334	§3 Lemma 3.2(b): multiplicity is bounded by intersection with a line	yes
+multP	def	PaperM/Mult.lean : 1048	§3 Lemma 3.2(c); §7 definition inventory: chart multiplicity	yes
+multAt	def	PaperM/Defs.lean : 51	§3 Lemma 3.2(c); §7 definition inventory: ideal-power multiplicity	yes
+multP_mk_eq_multAt	theorem	PaperM/MultBridge.lean : 272	§3 Lemma 3.2(c): equality of chart and ideal-power multiplicities	yes
+intMult	def	PaperM/Mult.lean : 298	§3 Theorem 3.3 and companions; §7 definition inventory: chart intersection multiplicity	yes
+sum_intersectionMult_eq_mul	theorem	PaperM/DefsBridge.lean : 502	§3 Theorem 3.3 companion: the ℕ sum uses intersectionMult.toNat	yes
+bezout_plane_enat	theorem	PaperM/Bridge.lean : 1143	§3 Theorem 3.3 companion and §4 Theorem 4.3: ℕ∞ Bézout form for intMult	yes
+graded_finrank_boundary	theorem	PaperM/Graded.lean : 300	§4 Theorem 4.1: sharp boundary dimension with m,n ≥ 1	yes
+bezout_number	theorem	PaperM/Graded.lean : 322	§4 Theorem 4.1: existential stabilization threshold	yes
+affQ_splits	theorem	PaperM/Bridge.lean : 1212	§4 Theorem 4.2: affine slice algebra splits into local factors	yes
+local_piece_eq_intMult	theorem	PaperM/Bridge.lean : 1189	§4 Theorem 4.2: each local piece has length intMult	yes
+finrank_affQ_eq_sum_intMult	theorem	PaperM/Bridge.lean : 1085	§4 Theorem 4.2: affine-slice dimension equals the sum of local multiplicities	yes
+cone_additivity	theorem	PaperM/Bridge.lean : 1132	§4 Theorem 4.2: sharp-degree local-global dimension identity	yes
+bezout_plane	theorem	PaperM/Bridge.lean : 1124	§4 Theorem 4.3: ℕ Bézout form	yes
+exists_homog_cofactors	theorem	PaperM/Noether.lean : 239	§5 Theorem 5.1 degree bookkeeping; §6 Lemma 6.4.1 homogeneous cofactors	yes
+mem_of_vanishes_and_distinct	theorem	PaperM/Noether.lean : 790	§5 Theorem 5.5: vanishing on the distinct intersection implies ideal membership	yes
+vanishingIdeal_eq_span	theorem	PaperM/Reduced.lean : 132	§5 Theorem 5.5: vanishing ideal equals the span of F and G	yes
+anchor_noetherConditions_reduced	theorem	PaperM/Anchor.lean : 219	§5 Theorem 5.5: reduced Noether conditions are equivalent to pointwise vanishing	yes
+cayleyBacharach_cubic_hind	theorem	PaperM/CBFull.lean : 264	§6 Corollary 6.2b: automatic independence for nine distinct cubic intersections	yes
+afbg	theorem	PaperM/Noether.lean : 300	§7 conclusion-mutation row: named source theorem afbg	yes
+cayleyBacharach_statement	theorem	PaperM/CBFull.lean : 193	§7 conclusion-mutation row: named source theorem cayleyBacharach_statement	yes
+intersectionMult	def	PaperM/Defs.lean : 68	§7 definition-inventory row: bridge equation intersectionMult = intMult	yes
+cayleyBacharach_cubic_full	theorem	PaperM/CBFull.lean : 249	§7 pinned-tree receipt: AxiomsAll reports this declaration's axioms	yes
